@@ -3,7 +3,7 @@ import os
 from typing import TypedDict, Annotated
 import operator
 import asyncio
-import psycopg
+from psycopg_pool import ConnectionPool
 from langgraph.graph import StateGraph, START, END
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.checkpoint.postgres import PostgresSaver
@@ -238,13 +238,24 @@ graph.add_edge("weather_agent", "itinerary_agent")
 graph.add_edge("itinerary_agent", END)
 
 
-# Persistent connection for checkpoints with in-memory fallback
+# Persistent connection pool for checkpoints with in-memory fallback
 if DATABASE_URL:
+    _pool = None
     try:
-        _conn = psycopg.connect(DATABASE_URL, autocommit=True)
-        checkpointer = PostgresSaver(_conn)
+        _pool = ConnectionPool(
+            conninfo=DATABASE_URL,
+            min_size=1,
+            max_size=10,
+            open=False,
+            kwargs={"autocommit": True, "prepare_threshold": 0},
+            check=ConnectionPool.check_connection,
+        )
+        _pool.open(wait=True, timeout=10)
+        checkpointer = PostgresSaver(_pool)
         checkpointer.setup()
     except Exception:
+        if _pool is not None:
+            _pool.close()
         checkpointer = MemorySaver()
 else:
     checkpointer = MemorySaver()
