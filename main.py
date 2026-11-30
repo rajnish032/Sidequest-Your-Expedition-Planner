@@ -5,6 +5,7 @@ import operator
 import asyncio
 import psycopg
 from langgraph.graph import StateGraph, START, END
+from langgraph.checkpoint.memory import MemorySaver
 from langgraph.checkpoint.postgres import PostgresSaver
 from langchain_core.messages import (
     AnyMessage,
@@ -122,7 +123,10 @@ def flight_agent(state: TravelState):
 
 def hotel_agent(state: TravelState):
     query = f"Best hotels for {state['user_query']}"
-    hotel_results = asyncio.run(tavily_mcp_search(query))
+    try:
+        hotel_results = asyncio.run(tavily_mcp_search(query))
+    except Exception as e:
+        hotel_results = f"Hotel information unavailable: {str(e)}"
 
     return {
         "hotel_results": hotel_results,
@@ -170,6 +174,9 @@ def weather_agent(state: TravelState):
 
 # Itinerary Agent
 def itinerary_agent(state: TravelState):
+    flight_summary = str(state["flight_results"])[:2500]
+    hotel_summary = str(state["hotel_results"])[:3000]
+    weather_summary = str(state["weather_results"])[:1500]
 
     prompt = f"""
     Create a travel itinerary.
@@ -177,25 +184,36 @@ def itinerary_agent(state: TravelState):
     {state['user_query']}
 
     Flight Results:
-    {state['flight_results']}
+    {flight_summary}
 
     Hotel Results:
-    {state['hotel_results']}
+    {hotel_summary}
 
     Weather Information:
-    {state['weather_results']}
+    {weather_summary}
     """
 
-    response = llm.invoke([
-        SystemMessage(
-            content="You are an expert travel planner"
-        ),
-        HumanMessage(content=prompt)
-    ])
+    try:
+        response = llm.invoke([
+            SystemMessage(
+                content="You are an expert travel planner"
+            ),
+            HumanMessage(content=prompt)
+        ])
+        itinerary_text = response.content
+        msg = response
+    except Exception as e:
+        itinerary_text = (
+            f"### Itinerary Generation Fallback\n\n"
+            f"Could not generate full AI summary due to: `{str(e)}`\n\n"
+            f"#### Flight Guidance\n{flight_summary}\n\n"
+            f"#### Weather Summary\n{weather_summary}\n"
+        )
+        msg = AIMessage(content=itinerary_text)
 
     return {
-        "itinerary": response.content,
-        "messages": [response],
+        "itinerary": itinerary_text,
+        "messages": [msg],
         "llm_calls": state.get("llm_calls", 0) + 1
     }
 
@@ -220,10 +238,16 @@ graph.add_edge("weather_agent", "itinerary_agent")
 graph.add_edge("itinerary_agent", END)
 
 
-# Persistent connection for checkpoints
-_conn = psycopg.connect(DATABASE_URL, autocommit=True)
-checkpointer = PostgresSaver(_conn)
-checkpointer.setup()
+# Persistent connection for checkpoints with in-memory fallback
+if DATABASE_URL:
+    try:
+        _conn = psycopg.connect(DATABASE_URL, autocommit=True)
+        checkpointer = PostgresSaver(_conn)
+        checkpointer.setup()
+    except Exception:
+        checkpointer = MemorySaver()
+else:
+    checkpointer = MemorySaver()
 
 app = graph.compile(checkpointer=checkpointer)
 

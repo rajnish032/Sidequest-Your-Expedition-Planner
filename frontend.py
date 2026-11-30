@@ -631,38 +631,41 @@ if submit_btn:
         st.markdown("<br>", unsafe_allow_html=True)
         st.markdown("**Agent Progress:**")
 
-        for chunk in app.stream(
-            {
-                "messages": [HumanMessage(content=query_input)],
-                "user_query": query_input,
-                "flight_results": "",
-                "hotel_results": "",
-                "weather_results": "",
-                "itinerary": "",
-                "llm_calls": 0,
-            },
-            config=config,
-            stream_mode="updates",
-        ):
-            for node_name, state_update in chunk.items():
-                icon, label, desc = AGENT_INFO.get(node_name, ("⚙️", node_name, "Processing"))
-                with st.status(f"{icon} {label} — {desc}", state="complete", expanded=False):
-                    if node_name == "flight_agent":
-                        collected["flight_results"] = state_update.get("flight_results", "")
-                        st.markdown(collected["flight_results"] or "Flight analysis completed.")
-                    elif node_name == "hotel_agent":
-                        collected["hotel_results"] = str(state_update.get("hotel_results", ""))
-                        st.markdown("Hotel results retrieved.")
-                    elif node_name == "weather_agent":
-                        collected["weather_results"] = str(state_update.get("weather_results", ""))
-                        st.markdown("Weather and forecast gathered.")
-                    elif node_name == "itinerary_agent":
-                        collected["itinerary"] = state_update.get("itinerary", "")
-                        st.markdown("Itinerary synthesis complete.")
+        try:
+            for chunk in app.stream(
+                {
+                    "messages": [HumanMessage(content=query_input)],
+                    "user_query": query_input,
+                    "flight_results": "",
+                    "hotel_results": "",
+                    "weather_results": "",
+                    "itinerary": "",
+                    "llm_calls": 0,
+                },
+                config=config,
+                stream_mode="updates",
+            ):
+                for node_name, state_update in chunk.items():
+                    icon, label, desc = AGENT_INFO.get(node_name, ("⚙️", node_name, "Processing"))
+                    with st.status(f"{icon} {label} — {desc}", state="complete", expanded=False):
+                        if node_name == "flight_agent":
+                            collected["flight_results"] = state_update.get("flight_results", "")
+                            st.markdown(collected["flight_results"] or "Flight analysis completed.")
+                        elif node_name == "hotel_agent":
+                            collected["hotel_results"] = str(state_update.get("hotel_results", ""))
+                            st.markdown("Hotel results retrieved.")
+                        elif node_name == "weather_agent":
+                            collected["weather_results"] = str(state_update.get("weather_results", ""))
+                            st.markdown("Weather and forecast gathered.")
+                        elif node_name == "itinerary_agent":
+                            collected["itinerary"] = state_update.get("itinerary", "")
+                            st.markdown("Itinerary synthesis complete.")
 
-                    collected["llm_calls"] = state_update.get("llm_calls", collected["llm_calls"])
+                        collected["llm_calls"] = state_update.get("llm_calls", collected["llm_calls"])
 
-        st.session_state["current_plan"] = collected
+            st.session_state["current_plan"] = collected
+        except Exception as e:
+            st.error(f"Could not complete trip planning: {str(e)}")
 
 
 # Render results

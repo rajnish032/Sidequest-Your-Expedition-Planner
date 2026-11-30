@@ -65,9 +65,8 @@ async def initialize_mcp():
         print(tool.name)
 
     search_tool = next(
-        tool
-        for tool in tools
-        if tool.name == "tavily_search"
+        (tool for tool in tools if tool.name == "tavily_search"),
+        None
     )
 
     aviation_tools = {
@@ -77,38 +76,22 @@ async def initialize_mcp():
     }
 
 
-
-
-
 async def tavily_mcp_search(query: str):
     await initialize_mcp()
-    result = await search_tool.ainvoke(
-        {
-            "query": query
-        }
-    )
-    return result
-
-
+    if search_tool is None:
+        return "Tavily search tool unavailable"
+    return await search_tool.ainvoke({"query": query})
 
 
 async def aviation_mcp_call(
     tool_name: str,
     tool_args: dict = None
 ):
-
     tools = await client.get_tools()
-
-    tool = next(
-        t for t in tools
-        if t.name == tool_name
-    )
-
-    result = await tool.ainvoke(
-        tool_args or {}
-    )
-
-    return result
+    tool = next((t for t in tools if t.name == tool_name), None)
+    if tool is None:
+        return f"Aviation tool '{tool_name}' unavailable"
+    return await tool.ainvoke(tool_args or {})
 
 
 
@@ -148,47 +131,36 @@ forecast_tool = None
 
 
 async def initialize_weather_tools():
-
     global weather_tool, forecast_tool
 
-    if weather_tool is not None:
+    if weather_tool is not None and forecast_tool is not None:
         return
 
     tools = await client.get_tools()
 
     weather_tool = next(
-        t for t in tools
-        if t.name == "get_current_weather"
+        (t for t in tools if t.name == "get_current_weather"),
+        None
     )
 
     forecast_tool = next(
-        t for t in tools
-        if t.name == "get_forecast"
+        (t for t in tools if t.name == "get_forecast"),
+        None
     )
 
 
 async def weather_mcp_search(city: str):
-
     await initialize_weather_tools()
-
-    return await weather_tool.ainvoke(
-        {
-            "city": city
-        }
-    )
+    if weather_tool is None:
+        return {"city": city, "error": "Weather tool unavailable"}
+    return await weather_tool.ainvoke({"city": city})
 
 
 async def forecast_mcp_search(city: str):
-
     await initialize_weather_tools()
-
-    return await forecast_tool.ainvoke(
-        {
-            "city": city
-        }
-    )
-
-
+    if forecast_tool is None:
+        return {"city": city, "error": "Forecast tool unavailable", "forecast": []}
+    return await forecast_tool.ainvoke({"city": city})
 
 
 # Destination extraction
@@ -204,8 +176,12 @@ def extract_destination(query: str):
 
     Return only the city name.
     """
-    response = llm.invoke(prompt)
-    return response.content.strip()
+    try:
+        response = llm.invoke(prompt)
+        city = response.content.strip()
+        return city or query.split(",")[0].strip()[:50]
+    except Exception:
+        return query.split(",")[0].strip()[:50]
 
 
 async def main():
