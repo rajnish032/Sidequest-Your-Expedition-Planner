@@ -8,7 +8,7 @@ from main import app
 
 # Page configuration
 st.set_page_config(
-    page_title="Sidequest AI",
+    page_title="Sidequest- Your Expedition Planner",
     page_icon="⚡",
     layout="wide",
     initial_sidebar_state="collapsed"
@@ -513,7 +513,7 @@ with st.sidebar:
 # Header
 st.markdown("""
 <div class="header-box">
-    <div class="header-title">⚡ Sidequest AI</div>
+    <div class="header-title">⚡ Sidequest- Your Expedition Planner</div>
     <div class="header-subtitle">
         Pick your wildest sidequest. Autonomous AI agents map your flights, survival stays, terrain weather, and entire itinerary.
     </div>
