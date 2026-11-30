@@ -1,0 +1,25 @@
+# Environment variables
+.env
+.env.*
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python cache and build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Generated travel plans
+travel_plans/
+
+# Cloned external MCP server
+aviationstack-mcp/
+
+# OS files
+.DS_Store
+Thumbs.db
