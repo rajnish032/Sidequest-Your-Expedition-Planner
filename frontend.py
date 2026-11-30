@@ -4,6 +4,15 @@ import uuid
 import streamlit as st
 from datetime import datetime
 from langchain_core.messages import HumanMessage
+
+# Sync Streamlit secrets to environment variables before importing backend modules
+try:
+    for key, value in st.secrets.items():
+        if isinstance(value, str):
+            os.environ.setdefault(key, value)
+except Exception:
+    pass
+
 from main import app
 
 # Page configuration
