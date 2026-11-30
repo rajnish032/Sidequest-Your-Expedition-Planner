@@ -139,16 +139,17 @@ def hotel_agent(state: TravelState):
 
 
 def weather_agent(state: TravelState):
-
     city = extract_destination(state["user_query"])
 
-    weather_data = asyncio.run(
-        weather_mcp_search(city)
-    )
+    try:
+        weather_data = asyncio.run(weather_mcp_search(city))
+    except Exception as e:
+        weather_data = f"Current weather unavailable: {str(e)}"
 
-    forecast_data = asyncio.run(
-        forecast_mcp_search(city)
-    )
+    try:
+        forecast_data = asyncio.run(forecast_mcp_search(city))
+    except Exception as e:
+        forecast_data = f"Forecast unavailable: {str(e)}"
 
     return {
         "weather_results": f"""
@@ -159,9 +160,7 @@ def weather_agent(state: TravelState):
         {forecast_data}
         """,
         "messages": [
-            AIMessage(
-                content="Weather information fetched"
-            )
+            AIMessage(content="Weather information fetched")
         ]
     }
 

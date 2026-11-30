@@ -38,29 +38,30 @@ def get_current_weather(city: str):
 
 @mcp.tool()
 def get_forecast(city: str):
-
-    url = (
-        "https://api.openweathermap.org/data/2.5/forecast"
-    )
-
+    url = "https://api.openweathermap.org/data/2.5/forecast"
     params = {
         "q": city,
         "appid": OPENWEATHER_API_KEY,
         "units": "metric"
     }
 
-    response = requests.get(
-        url,
-        params=params
-    )
+    try:
+        response = requests.get(url, params=params, timeout=15)
+        data = response.json()
+    except Exception as e:
+        return {"city": city, "error": str(e), "forecast": []}
 
-    data = response.json()
+    if response.status_code != 200 or "list" not in data:
+        return {
+            "city": city,
+            "error": data.get("message", "Forecast unavailable"),
+            "forecast": []
+        }
 
     forecast = []
 
     # Return first 5 forecast entries
     for item in data["list"][:5]:
-
         forecast.append(
             {
                 "datetime": item["dt_txt"],

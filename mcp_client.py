@@ -197,12 +197,12 @@ llm = ChatGroq(model=GROQ_MODEL)
 
 def extract_destination(query: str):
     prompt = f"""
-    Extract only the destination city or country.
+    Extract only the single nearest major city name for weather lookup (not a country, desert, mountain, or region).
 
     Query:
     {query}
 
-    Return only destination name.
+    Return only the city name.
     """
     response = llm.invoke(prompt)
     return response.content.strip()
